@@ -129,7 +129,7 @@ export class AddCalendarEventCallRecordingTabCommand extends ProvisionedWorkspac
     }
 
     const validateAndBuildResult =
-      await this.workspaceMigrationValidateBuildAndRunService.validateBuildAndRunLegacyWorkspaceMigration(
+      await this.workspaceMigrationValidateBuildAndRunService.validateBuildAndRunWorkspaceMigration(
         {
           isSystemBuild: true,
           applicationUniversalIdentifier:
