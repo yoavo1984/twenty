@@ -22,6 +22,9 @@ export const MainNavigationDrawer = ({ className }: { className?: string }) => {
     hasAiPermission &&
     navigationDrawerActiveTab === NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY;
 
+  const showDummyContent =
+    navigationDrawerActiveTab === NAVIGATION_DRAWER_TABS.DUMMY;
+
   return (
     <NavigationDrawer
       className={className}
@@ -35,6 +38,7 @@ export const MainNavigationDrawer = ({ className }: { className?: string }) => {
         <NavigationDrawerTabbedContent
           showAiChatContent={showAiChatContent}
           shouldMountAiChatContent={hasAiPermission}
+          showDummyContent={showDummyContent}
           navigationContent={<MainNavigationDrawerNavigationContent />}
         />
       </NavigationDrawerScrollableContent>
