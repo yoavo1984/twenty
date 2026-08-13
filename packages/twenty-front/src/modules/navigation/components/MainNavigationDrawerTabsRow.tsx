@@ -5,6 +5,7 @@ import {
   IconComment,
   IconHome,
   IconMessageCirclePlus,
+  IconStar,
 } from 'twenty-ui/icon';
 import { OverflowingTextWithTooltip } from 'twenty-ui/surfaces';
 import { ThemeContext, themeCssVariables } from 'twenty-ui/theme-constants';
@@ -48,7 +49,8 @@ const StyledTabsPill = styled.div`
   gap: ${themeCssVariables.spacing[0.5]};
   height: ${themeCssVariables.spacing[7]};
   padding: 3px;
-  width: ${themeCssVariables.spacing[18]};
+  width: auto;
+  min-width: ${themeCssVariables.spacing[18]};
 `;
 
 const StyledTabWrapper = styled.div<{ isActive: boolean }>`
@@ -163,10 +165,6 @@ export const MainNavigationDrawerTabsRow = ({
 
   const isExpanded = isNavigationDrawerExpanded || isMobile;
 
-  if (!hasAiPermission) {
-    return null;
-  }
-
   const handleTabClick = (tab: NavigationDrawerActiveTab) => () => {
     setNavigationDrawerActiveTab(tab);
   };
@@ -230,52 +228,84 @@ export const MainNavigationDrawerTabsRow = ({
               />
             </StyledTabIcon>
           </StyledTabWrapper>
+          {hasAiPermission && (
+            <StyledTabWrapper
+              isActive={
+                navigationDrawerActiveTab ===
+                NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY
+              }
+              role="tab"
+              aria-selected={
+                navigationDrawerActiveTab ===
+                NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY
+              }
+              aria-label={t`Chat`}
+              tabIndex={
+                navigationDrawerActiveTab ===
+                NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY
+                  ? 0
+                  : -1
+              }
+              onClick={handleTabClick(NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY)}
+              onKeyDown={handleTabKeyDown(
+                NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY,
+              )}
+            >
+              <StyledTabIcon>
+                <IconComment
+                  size={theme.icon.size.md}
+                  color={getTabIconColor(
+                    navigationDrawerActiveTab ===
+                      NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY,
+                  )}
+                />
+              </StyledTabIcon>
+            </StyledTabWrapper>
+          )}
           <StyledTabWrapper
             isActive={
-              navigationDrawerActiveTab ===
-              NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY
+              navigationDrawerActiveTab === NAVIGATION_DRAWER_TABS.DUMMY
             }
             role="tab"
             aria-selected={
-              navigationDrawerActiveTab ===
-              NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY
+              navigationDrawerActiveTab === NAVIGATION_DRAWER_TABS.DUMMY
             }
-            aria-label={t`Chat`}
+            aria-label={t`Dummy`}
             tabIndex={
-              navigationDrawerActiveTab ===
-              NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY
+              navigationDrawerActiveTab === NAVIGATION_DRAWER_TABS.DUMMY
                 ? 0
                 : -1
             }
-            onClick={handleTabClick(NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY)}
-            onKeyDown={handleTabKeyDown(NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY)}
+            onClick={handleTabClick(NAVIGATION_DRAWER_TABS.DUMMY)}
+            onKeyDown={handleTabKeyDown(NAVIGATION_DRAWER_TABS.DUMMY)}
           >
             <StyledTabIcon>
-              <IconComment
+              <IconStar
                 size={theme.icon.size.md}
                 color={getTabIconColor(
-                  navigationDrawerActiveTab ===
-                    NAVIGATION_DRAWER_TABS.AI_CHAT_HISTORY,
+                  navigationDrawerActiveTab === NAVIGATION_DRAWER_TABS.DUMMY,
                 )}
               />
             </StyledTabIcon>
           </StyledTabWrapper>
         </StyledTabsPill>
       </NavigationDrawerAnimatedCollapseWrapper>
-      <StyledNewChatButtonWrapper isExpanded={isExpanded}>
-        <StyledNewChatButton
-          role="button"
-          tabIndex={0}
-          aria-label={t`New chat`}
-          onClick={handleNewChatClick}
-          onKeyDown={handleNewChatKeyDown}
-        >
-          <StyledNewChatIcon>
-            <IconMessageCirclePlus size={theme.icon.size.md} />
-          </StyledNewChatIcon>
-          {isExpanded && <OverflowingTextWithTooltip text={t`New chat`} />}
-        </StyledNewChatButton>
-      </StyledNewChatButtonWrapper>
+      {hasAiPermission && (
+        <StyledNewChatButtonWrapper isExpanded={isExpanded}>
+          <StyledNewChatButton
+            role="button"
+            tabIndex={0}
+            aria-label={t`New chat`}
+            onClick={handleNewChatClick}
+            onKeyDown={handleNewChatKeyDown}
+          >
+            <StyledNewChatIcon>
+              <IconMessageCirclePlus size={theme.icon.size.md} />
+            </StyledNewChatIcon>
+            {isExpanded && <OverflowingTextWithTooltip text={t`New chat`} />}
+          </StyledNewChatButton>
+        </StyledNewChatButtonWrapper>
+      )}
     </StyledRow>
   );
 };
