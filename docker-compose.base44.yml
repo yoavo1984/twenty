@@ -1,0 +1,173 @@
+name: twenty-dev
+
+services:
+  db:
+    image: postgres:16
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: default
+    healthcheck:
+      test: pg_isready -U postgres -h localhost -d postgres
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    command: ["--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # One-shot: install dependencies
+  install:
+    image: node:24
+    working_dir: /app
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+    environment:
+      - YARN_ENABLE_IMMUTABLE_INSTALLS=false
+    command: >
+      bash -c "
+        corepack enable &&
+        yarn install
+      "
+
+  # One-shot: build dependent packages + initialize DB
+  setup:
+    image: node:24
+    working_dir: /app
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - server-local-storage:/app/packages/twenty-server/.local-storage
+    environment:
+      NODE_ENV: development
+      PG_DATABASE_URL: postgres://postgres:postgres@db:5432/default
+      REDIS_URL: redis://redis:6379
+      APP_SECRET: base44_dev_secret_change_me_12345
+      SIGN_IN_PREFILLED: "true"
+    depends_on:
+      install:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      bash -c "
+        corepack enable &&
+        PGPASSWORD=postgres psql -h db -U postgres -d postgres -c 'CREATE DATABASE \"default\";' 2>/dev/null || true &&
+        PGPASSWORD=postgres psql -h db -U postgres -d postgres -c 'CREATE DATABASE \"test\";' 2>/dev/null || true &&
+        npx nx run-many -t build -p twenty-shared twenty-emails twenty-ui twenty-client-sdk --parallel=3 &&
+        npx nx build twenty-server &&
+        cd packages/twenty-server &&
+        node dist/database/scripts/setup-db.js &&
+        cd /app &&
+        npx nx database:migrate twenty-server -- --include-slow --force
+      "
+
+  server:
+    image: node:24
+    working_dir: /app
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - server-local-storage:/app/packages/twenty-server/.local-storage
+    environment:
+      NODE_ENV: development
+      PG_DATABASE_URL: postgres://postgres:postgres@db:5432/default
+      REDIS_URL: redis://redis:6379
+      APP_SECRET: base44_dev_secret_change_me_12345
+      SIGN_IN_PREFILLED: "true"
+      FRONTEND_URL: https://3000-${BASE44_PUBLIC_HOST_SUFFIX}
+      SERVER_URL: https://3000-${BASE44_PUBLIC_HOST_SUFFIX}
+      IS_WORKSPACE_CREATION_LIMITED_TO_SERVER_ADMINS: "false"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      bash -c "
+        corepack enable &&
+        cd packages/twenty-server &&
+        npx nest start --watch
+      "
+    healthcheck:
+      test: curl --fail http://localhost:3000/healthz || exit 1
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+  worker:
+    image: node:24
+    working_dir: /app
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - server-local-storage:/app/packages/twenty-server/.local-storage
+    environment:
+      NODE_ENV: development
+      PG_DATABASE_URL: postgres://postgres:postgres@db:5432/default
+      REDIS_URL: redis://redis:6379
+      APP_SECRET: base44_dev_secret_change_me_12345
+      SIGN_IN_PREFILLED: "true"
+      SERVER_URL: https://3000-${BASE44_PUBLIC_HOST_SUFFIX}
+      DISABLE_DB_MIGRATIONS: "true"
+      DISABLE_CRON_JOBS_REGISTRATION: "true"
+    depends_on:
+      server:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      bash -c "
+        corepack enable &&
+        cd packages/twenty-server &&
+        npx nest start --watch --entryFile queue-worker/queue-worker
+      "
+    restart: unless-stopped
+
+  front:
+    image: node:24
+    working_dir: /app
+    ports:
+      - "3000:3001"
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+    environment:
+      NODE_ENV: development
+      REACT_APP_SERVER_BASE_URL: http://server:3000
+      VITE_HOST: "0.0.0.0"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      server:
+        condition: service_healthy
+    command: >
+      bash -c "
+        corepack enable &&
+        npx nx start twenty-front
+      "
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  node_modules:
+  server-local-storage:
